@@ -58,7 +58,90 @@
   /* ---- album: StPageFlip for the real hold-and-turn page curl ---- */
   var template = bookEl.innerHTML;             /* clean copy of the pages */
   var coarse = window.matchMedia("(pointer: coarse)").matches;
-  var flip = null, holder = bookEl, isSpread = true, halfW = 0, builtFor = "";
+  var flip = null, holder = bookEl, isSpread = true, halfW = 0, builtFor = "", mode = "";
+
+  /* ---- phones and portrait tablets: a clean one-page-at-a-time turner ---- */
+  var sPages = [], sIdx = 0, sBusy = false, sW = 0;
+  function buildSingle(availW, availH) {
+    mode = "single";
+    if (flip) { try { flip.destroy(); } catch (e) { /* ignore */ } flip = null; }
+    tiltEl.querySelectorAll(".book").forEach(function (n) { n.remove(); });
+    holder = document.createElement("div");
+    holder.className = "book sbook";
+    holder.innerHTML = template;
+    tiltEl.appendChild(holder);
+    var pageH = availH - 10, pageW = pageH / 1.42;
+    if (pageW > availW) { pageW = availW; pageH = pageW * 1.42; }
+    sW = pageW = Math.floor(pageW); pageH = Math.floor(pageH);
+    stage.style.setProperty("--pw", pageW + "px");
+    holder.style.width = tiltEl.style.width = pageW + "px";
+    holder.style.height = tiltEl.style.height = pageH + "px";
+    holder.style.transform = "";
+    sPages = Array.prototype.slice.call(holder.querySelectorAll(":scope > .page"));
+    sPages.forEach(function (pg) { pg.insertAdjacentHTML("beforeend", '<span class="fb__shade" aria-hidden="true"></span>'); });
+    sIdx = 0; sLayout();
+    builtFor = stage.clientWidth + "x" + stage.clientHeight;
+  }
+  function sSet(pg, a) {
+    pg.style.transform = "rotateY(" + a + "deg)";
+    pg.style.setProperty("--shade", Math.sin(Math.abs(a) * Math.PI / 180).toFixed(3));
+  }
+  function sLayout() {
+    var n = sPages.length;
+    sPages.forEach(function (pg, i) { sSet(pg, i < sIdx ? -180 : 0); pg.style.zIndex = i < sIdx ? i : n - i; });
+    var last = n - 1;
+    prevBtn.disabled = sIdx <= 0; nextBtn.disabled = sIdx >= last;
+    countEl.textContent = sIdx === 0 ? "Cover" : (sIdx >= last ? "The end" : "Page " + sIdx);
+    tiltEl.classList.remove("is-spread");
+  }
+  var sEase = function (t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+  function sAnimate(i, a0, a1, dur, done) {
+    sBusy = true;
+    var pg = sPages[i]; pg.style.zIndex = sPages.length + 2;
+    var st = null; if (reduce) dur = 1;
+    function step(ts) {
+      if (st === null) st = ts;
+      var k = Math.min(1, (ts - st) / dur);
+      sSet(pg, a0 + (a1 - a0) * sEase(k));
+      if (k < 1) requestAnimationFrame(step); else { sBusy = false; done(); }
+    }
+    requestAnimationFrame(step);
+  }
+  function sNext() { if (sBusy || sIdx >= sPages.length - 1) return; var i = sIdx; sAnimate(i, 0, -180, 800, function () { sIdx = i + 1; sLayout(); }); }
+  function sPrev() { if (sBusy || sIdx <= 0) return; var i = sIdx - 1; sAnimate(i, -180, 0, 800, function () { sIdx = i; sLayout(); }); }
+  /* finger drag: left turns forward, right brings the previous page back */
+  var sd = null;
+  stage.addEventListener("pointerdown", function (e) {
+    if (mode !== "single" || sBusy || e.target.closest("a,button")) return;
+    sd = { x: e.clientX, y: e.clientY, moved: false, i: -1, dir: 0, a: 0 };
+  });
+  stage.addEventListener("pointermove", function (e) {
+    if (!sd) return;
+    var dx = e.clientX - sd.x, dy = e.clientY - sd.y;
+    if (!sd.moved) {
+      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+      sd.moved = true; sd.dir = dx < 0 ? 1 : -1;
+      sd.i = sd.dir > 0 ? sIdx : sIdx - 1;
+      if (sd.i < 0 || sd.i >= sPages.length - (sd.dir > 0 ? 1 : 0)) { sd = null; return; }
+      sPages[sd.i].style.zIndex = sPages.length + 2;
+    }
+    var k = Math.max(0, Math.min(1, Math.abs(dx) / (sW * 0.9)));
+    sd.a = sd.dir > 0 ? -180 * k : -180 + 180 * k;
+    sSet(sPages[sd.i], sd.a);
+  });
+  function sEnd() {
+    if (!sd) return; var d = sd; sd = null;
+    if (!d.moved) return;
+    if (d.dir > 0) {
+      if (d.a < -50) sAnimate(d.i, d.a, -180, 450, function () { sIdx = d.i + 1; sLayout(); });
+      else sAnimate(d.i, d.a, 0, 350, sLayout);
+    } else {
+      if (d.a > -130) sAnimate(d.i, d.a, 0, 450, function () { sIdx = d.i; sLayout(); });
+      else sAnimate(d.i, d.a, -180, 350, sLayout);
+    }
+  }
+  stage.addEventListener("pointerup", sEnd);
+  stage.addEventListener("pointercancel", sEnd);
 
   function centreBook(i) {
     if (!flip || !isSpread) { holder.style.transform = ""; return; }
@@ -76,6 +159,7 @@
     tiltEl.classList.toggle("is-spread", isSpread && i > 0 && i < last);
   }
   function turn(dir) {
+    if (mode === "single") { if (dir > 0) sNext(); else sPrev(); return; }
     if (!flip || flip.getState() !== "read") return;
     if (dir > 0) flip.flipNext(); else flip.flipPrev();
   }
@@ -91,6 +175,8 @@
 
     var availW = stage.clientWidth, availH = stage.clientHeight;
     isSpread = availW >= 720;
+    if (!isSpread) { buildSingle(availW, availH); return; }
+    mode = "spread";
     var ratio = isSpread ? 1.24 : 1.42, cols = isSpread ? 2 : 1;
     availH -= isSpread ? 40 : 10; availW -= isSpread ? 60 : 0;
     var pageH = availH, pageW = pageH / ratio;
@@ -114,21 +200,13 @@
     builtFor = stage.clientWidth + "x" + stage.clientHeight;
   }
 
-  /* phones: a clear sideways swipe turns the page */
-  var tsx = 0, tsy = 0;
-  stage.addEventListener("touchstart", function (e) { tsx = e.touches[0].clientX; tsy = e.touches[0].clientY; }, { passive: true, capture: true });
-  stage.addEventListener("touchend", function (e) {
-    if (!coarse) return;
-    var dx = e.changedTouches[0].clientX - tsx, dy = e.changedTouches[0].clientY - tsy;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) turn(dx < 0 ? 1 : -1);
-  }, { passive: true, capture: true });
-
   function openViewer() {
     lastFocus = document.activeElement;
     viewer.hidden = false;
     document.body.classList.add("no-scroll");
     var dims = stage.clientWidth + "x" + stage.clientHeight;
-    if (!flip || dims !== builtFor) buildAlbum();
+    if ((!flip && mode !== "single") || dims !== builtFor) buildAlbum();
+    else if (mode === "single") { sIdx = 0; sLayout(); }
     else { flip.turnToPage(0); centreBook(0); updateControls(0); }
     requestAnimationFrame(function () { requestAnimationFrame(function () { viewer.classList.add("is-open"); }); });
     closeBtn.focus();
