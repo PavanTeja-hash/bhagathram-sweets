@@ -33,10 +33,8 @@
   var openBtn = document.getElementById("open-album");
   var closeBtn = document.getElementById("viewer-close");
   var toast = document.getElementById("album-toast");
-  var originalPages = bookEl.innerHTML;
   var tiltEl = document.getElementById("album-tilt");
-  var coarse = window.matchMedia("(pointer: coarse)").matches; /* phones/tablets: our own swipe handling */
-  var flip = null, isSpread = true, halfW = 0, lastFocus = null;
+  var lastFocus = null;
 
   /* the 3D book leans toward the mouse */
   var teaser = document.getElementById("teaser");
@@ -57,106 +55,209 @@
     }, { threshold: .55 }).observe(teaser);
   } else { toast.classList.add("is-on"); }
 
-  function centreBook(i) {
-    if (!flip || !isSpread) { bookEl.style.transform = ""; return; }
-    var last = flip.getPageCount() - 1;
-    var x = i === 0 ? -halfW : (i >= last ? halfW : 0);
-    bookEl.style.transform = "translateX(" + x + "px)";
-  }
-  function updateControls(i) {
-    var last = flip.getPageCount() - 1;
-    prevBtn.disabled = i <= 0;
-    nextBtn.disabled = i >= last;
-    if (i === 0) countEl.textContent = "Cover";
-    else if (i >= last) countEl.textContent = "The end";
-    else if (isSpread) countEl.textContent = "Pages " + i + " to " + Math.min(i + 1, last - 1);
-    else countEl.textContent = "Page " + i;
-  }
-  function turn(dir) {
-    if (!flip || flip.getState() !== "read") return;
-    if (dir > 0) flip.flipNext(); else flip.flipPrev();
-  }
+  /* ---- our own 3D flip book: opaque pages, shadows tied to the page, nothing moves unless you move it ---- */
+  var srcPages = Array.prototype.slice.call(bookEl.querySelectorAll(":scope > .page"));
+  var pageHTML = srcPages.map(function (pg) { return { cls: pg.className, html: pg.innerHTML }; });
+  var nLeaves = Math.ceil(pageHTML.length / 2);
+  var leaves = [], turned = 0, pageW = 0, pageH = 0, single = false, view = 0, busy = false, built = false;
 
-  function setSpread(i) {
-    var last = flip.getPageCount() - 1;
-    tiltEl.classList.toggle("is-spread", isSpread && i > 0 && i < last);
+  function face(p, side) {
+    var f = document.createElement("div");
+    var data = pageHTML[p] || { cls: "page", html: "" };
+    f.className = data.cls + " fb__face fb__" + side;
+    f.innerHTML = data.html + '<span class="fb__shade" aria-hidden="true"></span>';
+    return f;
   }
-  function buildAlbum() {
-    if (typeof St === "undefined" || !St.PageFlip) { countEl.textContent = "The album could not load. Please refresh."; return; }
-    try { if (flip) flip.destroy(); } catch (e) { /* already gone */ }
-    bookEl.innerHTML = originalPages;
-    bookEl.style.transform = "";
-    var availW = stage.clientWidth, availH = stage.clientHeight;
-    isSpread = availW >= 720;
-    var ratio = isSpread ? 1.24 : 1.42, cols = isSpread ? 2 : 1;
-    availH -= isSpread ? 40 : 10; availW -= isSpread ? 60 : 0;
-    var pageH = availH, pageW = pageH / ratio;
+  function buildBook() {
+    bookEl.innerHTML = "";
+    var fb = document.createElement("div");
+    fb.className = "fb";
+    leaves = [];
+    for (var i = 0; i < nLeaves; i++) {
+      var leaf = document.createElement("div");
+      leaf.className = "fb__leaf";
+      leaf.appendChild(face(i * 2, "front"));
+      leaf.appendChild(face(i * 2 + 1, "back"));
+      fb.appendChild(leaf);
+      leaves.push(leaf);
+    }
+    bookEl.appendChild(fb);
+    built = true;
+  }
+  function size() {
+    single = window.innerWidth < 720;
+    var availW = stage.clientWidth - (single ? 0 : 60), availH = stage.clientHeight - (single ? 10 : 40);
+    var ratio = single ? 1.42 : 1.24, cols = single ? 1 : 2;
+    pageH = availH; pageW = pageH / ratio;
     if (pageW * cols > availW) { pageW = availW / cols; pageH = pageW * ratio; }
     pageW = Math.floor(pageW); pageH = Math.floor(pageH);
-    halfW = pageW / 2;
     stage.style.setProperty("--pw", pageW + "px");
-    bookEl.style.width = (pageW * cols) + "px";
-    bookEl.style.height = pageH + "px";
-    tiltEl.style.width = (pageW * cols) + "px";
+    tiltEl.style.width = (single ? pageW : pageW * 2) + "px";
     tiltEl.style.height = pageH + "px";
-    flip = new St.PageFlip(bookEl, {
-      width: pageW, height: pageH, size: "fixed",
-      showCover: true, usePortrait: !isSpread,
-      drawShadow: true, maxShadowOpacity: 0.55, flippingTime: 1000,
-      useMouseEvents: !coarse, showPageCorners: false, disableFlipByClick: true,
-      mobileScrollSupport: false, swipeDistance: 30, startZIndex: 0
+    bookEl.style.width = (pageW * 2) + "px";
+    bookEl.style.height = pageH + "px";
+  }
+  /* where the book sits horizontally: closed covers are centred, phones show one side at a time */
+  function shiftFor(t, v) {
+    if (single) return (v % 2 === 1) ? 0 : -pageW;
+    if (t === 0) return -pageW / 2;
+    if (t === nLeaves) return pageW / 2;
+    return 0;
+  }
+  function setLeaf(i, angle) {
+    var leaf = leaves[i];
+    leaf.style.transform = "rotateY(" + angle + "deg)";
+    var k = Math.sin(Math.abs(angle) * Math.PI / 180); /* 0 flat, 1 standing up */
+    leaf.style.setProperty("--shade", k.toFixed(3));
+    leaf.style.setProperty("--lift", (k * 30).toFixed(1) + "px");
+  }
+  function layout() {
+    leaves.forEach(function (leaf, i) {
+      var isTurned = i < turned;
+      setLeaf(i, isTurned ? -180 : 0);
+      leaf.style.zIndex = isTurned ? i + 1 : nLeaves - i;
+      leaf.classList.toggle("is-turned", isTurned);
     });
-    flip.loadFromHTML(bookEl.querySelectorAll(".page"));
-    flip.on("flip", function (e) { centreBook(e.data); updateControls(e.data); setSpread(e.data); });
-    flip.on("changeState", function (e) { tiltEl.classList.toggle("is-turning", e.data !== "read"); });
-    centreBook(0); updateControls(0); setSpread(0);
+    bookEl.style.transform = "translateX(" + shiftFor(turned, view) + "px)";
+    tiltEl.classList.toggle("is-spread", !single && turned > 0 && turned < nLeaves);
+    updateControls();
+  }
+  function updateControls() {
+    var maxView = single ? pageHTML.length - 1 : nLeaves;
+    var cur = single ? view : turned;
+    prevBtn.disabled = cur <= 0 || busy;
+    nextBtn.disabled = cur >= maxView || busy;
+    if (cur === 0) countEl.textContent = "Cover";
+    else if (cur >= maxView) countEl.textContent = "The end";
+    else if (single) countEl.textContent = "Page " + view;
+    else countEl.textContent = "Pages " + (turned * 2 - 1) + " to " + (turned * 2);
+  }
+  var ease = function (t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+  /* animate one leaf from angle a0 to a1; the shadow and the book's slide follow the same frame */
+  function animateLeaf(i, a0, a1, dur, shift0, shift1, done) {
+    busy = true; updateControls();
+    var leaf = leaves[i];
+    leaf.style.zIndex = nLeaves + 2;
+    leaf.classList.add("is-moving");
+    var start = null;
+    if (reduce) dur = 1;
+    function step(ts) {
+      if (start === null) start = ts;
+      var p = Math.min(1, (ts - start) / dur), e = ease(p);
+      setLeaf(i, a0 + (a1 - a0) * e);
+      bookEl.style.transform = "translateX(" + (shift0 + (shift1 - shift0) * e).toFixed(1) + "px)";
+      if (p < 1) requestAnimationFrame(step);
+      else { leaf.classList.remove("is-moving"); busy = false; done(); }
+    }
+    requestAnimationFrame(step);
+  }
+  function next() {
+    if (busy) return;
+    if (single) {
+      if (view >= pageHTML.length - 1) return;
+      if (view % 2 === 0) { /* right page showing: turn its leaf */
+        var i = view / 2, s0 = shiftFor(turned, view);
+        animateLeaf(i, 0, -180, 900, s0, 0, function () { turned = i + 1; view++; layout(); });
+      } else { view++; slideTo(); }
+      return;
+    }
+    if (turned >= nLeaves) return;
+    var idx = turned;
+    animateLeaf(idx, 0, -180, 1000, shiftFor(turned), shiftFor(turned + 1), function () { turned++; layout(); });
+  }
+  function prev() {
+    if (busy) return;
+    if (single) {
+      if (view <= 0) return;
+      if (view % 2 === 1) { var i = (view - 1) / 2; animateLeaf(i, -180, 0, 900, 0, -pageW, function () { turned = i; view--; layout(); }); }
+      else { view--; slideTo(); }
+      return;
+    }
+    if (turned <= 0) return;
+    var idx = turned - 1;
+    animateLeaf(idx, -180, 0, 1000, shiftFor(turned), shiftFor(turned - 1), function () { turned--; layout(); });
+  }
+  function slideTo() {
+    busy = true; updateControls();
+    bookEl.classList.add("is-sliding");
+    bookEl.style.transform = "translateX(" + shiftFor(turned, view) + "px)";
+    setTimeout(function () { bookEl.classList.remove("is-sliding"); busy = false; layout(); }, 520);
   }
 
-  /* touch: a clear sideways swipe turns the page */
-  var tsx = 0, tsy = 0, tIdx = 0;
-  stage.addEventListener("touchstart", function (e) {
-    tsx = e.touches[0].clientX; tsy = e.touches[0].clientY; tIdx = flip ? flip.getCurrentPageIndex() : 0;
-  }, { passive: true, capture: true });
-  stage.addEventListener("touchend", function (e) {
-    var dx = e.changedTouches[0].clientX - tsx, dy = e.changedTouches[0].clientY - tsy;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;
-    setTimeout(function () {
-      if (flip && flip.getState() === "read" && flip.getCurrentPageIndex() === tIdx) turn(dx < 0 ? 1 : -1);
-    }, 120);
-  }, { passive: true, capture: true });
+  /* drag a page to turn it. A plain click or hover does nothing. */
+  var drag = null;
+  bookEl.addEventListener("pointerdown", function (e) {
+    if (busy || e.button !== 0 || e.target.closest("a")) return;
+    var r = tiltEl.getBoundingClientRect();
+    var onRight = single ? (view % 2 === 0) : (e.clientX > r.left + r.width / 2 || turned === 0);
+    if (turned === nLeaves && !single) onRight = false;
+    var i = onRight ? turned : turned - 1;
+    if (i < 0 || i >= nLeaves) return;
+    if (single && !onRight && view % 2 === 0) return;
+    drag = { i: i, x: e.clientX, right: onRight, moved: false, angle: onRight ? 0 : -180, shift0: shiftFor(turned, view) };
+    bookEl.setPointerCapture(e.pointerId);
+  });
+  bookEl.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 8) return;
+    if (!drag.moved) { drag.moved = true; leaves[drag.i].style.zIndex = nLeaves + 2; leaves[drag.i].classList.add("is-moving"); }
+    var span = pageW * 1.6;
+    var a = drag.right ? Math.max(-180, Math.min(0, dx / span * 180)) : Math.max(-180, Math.min(0, -180 + dx / span * 180));
+    drag.angle = a;
+    setLeaf(drag.i, a);
+  });
+  function endDrag() {
+    if (!drag) return;
+    var d = drag; drag = null;
+    if (!d.moved) return;
+    var a = d.angle, i = d.i;
+    if (d.right) {
+      if (a < -60) {
+        var s1 = single ? 0 : shiftFor(turned + 1);
+        animateLeaf(i, a, -180, 600, d.shift0, s1, function () { turned = i + 1; if (single) view++; layout(); });
+      } else animateLeaf(i, a, 0, 450, d.shift0, d.shift0, function () { layout(); });
+    } else {
+      if (a > -120) {
+        var s2 = single ? -pageW : shiftFor(turned - 1);
+        animateLeaf(i, a, 0, 600, d.shift0, s2, function () { turned = i; if (single) view--; layout(); });
+      } else animateLeaf(i, a, -180, 450, d.shift0, d.shift0, function () { layout(); });
+    }
+  }
+  bookEl.addEventListener("pointerup", endDrag);
+  bookEl.addEventListener("pointercancel", endDrag);
 
+  function prepare() {
+    size();
+    if (!built) buildBook();
+    layout();
+  }
   function openViewer() {
     lastFocus = document.activeElement;
     viewer.hidden = false;
     document.body.classList.add("no-scroll");
-    requestAnimationFrame(function () {
-      buildAlbum();
-      viewer.classList.add("is-open");
-      closeBtn.focus();
-      setTimeout(function () { if (flip && flip.getCurrentPageIndex() === 0) turn(1); }, 900);
-    });
+    turned = 0; view = 0;
+    prepare();
+    requestAnimationFrame(function () { requestAnimationFrame(function () { viewer.classList.add("is-open"); }); });
+    closeBtn.focus();
   }
   function closeViewer() {
     viewer.classList.remove("is-open");
     document.body.classList.remove("no-scroll");
-    setTimeout(function () {
-      viewer.hidden = true;
-      try { if (flip) flip.destroy(); } catch (e) { /* ignore */ }
-      flip = null; bookEl.innerHTML = originalPages;
-    }, 450);
+    setTimeout(function () { viewer.hidden = true; }, 500);
     if (lastFocus) lastFocus.focus();
   }
   openBtn.addEventListener("click", openViewer);
   closeBtn.addEventListener("click", closeViewer);
   viewer.querySelector(".viewer__bg").addEventListener("click", closeViewer);
   viewer.addEventListener("click", function (e) { if (e.target.closest(".leaf--end a")) closeViewer(); });
-  prevBtn.addEventListener("click", function () { turn(-1); });
-  nextBtn.addEventListener("click", function () { turn(1); });
+  prevBtn.addEventListener("click", prev);
+  nextBtn.addEventListener("click", next);
   document.addEventListener("keydown", function (e) {
     if (viewer.hidden) return;
     if (e.key === "Escape") closeViewer();
-    else if (e.key === "ArrowRight") turn(1);
-    else if (e.key === "ArrowLeft") turn(-1);
+    else if (e.key === "ArrowRight") next();
+    else if (e.key === "ArrowLeft") prev();
     else if (e.key === "Tab") {
       var f = [closeBtn, prevBtn, nextBtn].filter(function (b) { return !b.disabled; });
       var first = f[0], last = f[f.length - 1];
@@ -164,11 +265,15 @@
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
   });
-  var lastW = window.innerWidth, t;
+  var rt;
   window.addEventListener("resize", function () {
-    if (viewer.hidden || Math.abs(window.innerWidth - lastW) < 40) return;
-    lastW = window.innerWidth;
-    clearTimeout(t); t = setTimeout(buildAlbum, 250);
+    if (viewer.hidden) return;
+    clearTimeout(rt);
+    rt = setTimeout(function () {
+      var wasSingle = single; size();
+      if (wasSingle !== single) { view = single ? turned * 2 - (turned > 0 ? 1 : 0) : view; }
+      layout();
+    }, 200);
   });
 
   /* photos tilt toward the cursor, with a soft glare */

@@ -467,3 +467,35 @@ body.no-scroll{overflow:hidden}
 .foot__band span{font-size:clamp(48px,11.6vw,190px);letter-spacing:0;white-space:nowrap}
 .viewer .book{cursor:grab}
 .viewer .book:active{cursor:grabbing}
+
+/* ================= v5: own flip-book engine ================= */
+.hero__scroll{display:none}
+.viewer__tilt{scale:.9;translate:0 24px;opacity:0;transition:scale .7s var(--ease),translate .7s var(--ease),opacity .45s ease}
+.viewer.is-open .viewer__tilt{scale:1;translate:0 0;opacity:1}
+.viewer__stage{opacity:1!important}
+.viewer__tilt{overflow:visible}
+.book{position:relative;perspective:2600px;transition:none}
+.book.is-sliding{transition:transform .5s var(--ease)}
+.fb{position:absolute;inset:0;transform-style:preserve-3d}
+.fb__leaf{position:absolute;top:0;left:50%;width:50%;height:100%;transform-origin:left center;transform-style:preserve-3d;will-change:transform;touch-action:none}
+.fb__face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;user-select:none;-webkit-user-select:none}
+.fb__face.page{background-color:#FBF1DC}
+.fb__face.page--cover{background-color:#5A0E1B}
+.fb__back{transform:rotateY(180deg)}
+.fb__face img{pointer-events:none;-webkit-user-drag:none}
+/* spine shading on resting pages */
+.fb__front::before,.fb__back::before{content:"";position:absolute;top:0;bottom:0;width:9%;z-index:4;pointer-events:none}
+.fb__front::before{left:0;background:linear-gradient(90deg,rgba(60,25,10,.32),rgba(60,25,10,0))}
+.fb__back::before{right:0;background:linear-gradient(-90deg,rgba(60,25,10,.32),rgba(60,25,10,0))}
+.page--cover.fb__front::before,.page--cover.fb__back::before{background:linear-gradient(90deg,rgba(0,0,0,.35),transparent)}
+/* moving shadow: drawn on the turning page itself, so it moves in step with it */
+.fb__shade{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:calc(var(--shade,0) * .85)}
+.fb__front .fb__shade{background:linear-gradient(90deg,rgba(40,15,5,.55),rgba(40,15,5,.1) 40%,rgba(255,240,210,.18) 75%,rgba(40,15,5,.25))}
+.fb__back .fb__shade{background:linear-gradient(-90deg,rgba(40,15,5,.55),rgba(40,15,5,.1) 40%,rgba(255,240,210,.18) 75%,rgba(40,15,5,.25))}
+.fb__leaf.is-moving{filter:drop-shadow(0 calc(var(--lift,0px) * .6) var(--lift,0px) rgba(0,0,0,.35))}
+.viewer .book{cursor:grab}
+.viewer .book:active{cursor:grabbing}
+.viewer__tilt.is-spread .book{box-shadow:none}
+.viewer__tilt.is-spread .fb{box-shadow:0 0 0 12px #4A0A15,0 0 0 13px rgba(240,203,114,.75),0 0 0 15px #4A0A15,0 0 0 16px rgba(240,203,114,.35),0 0 0 26px #3A0810,0 60px 90px -20px rgba(0,0,0,.75)}
+.viewer__tilt.is-spread::after{display:none}
+@media (max-width:719px){.viewer__tilt{overflow:hidden}}
