@@ -542,3 +542,12 @@ body.no-scroll{overflow:hidden}
   .viewer .abtn{bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:56px;z-index:10;touch-action:manipulation}
   .viewer .album__ctrl{z-index:10}
 }
+/* v9: single-page turner with a real paper back */
+@media (max-width:719px){.viewer__tilt{overflow:visible}}
+.sbook{perspective:2000px}
+.sleaf{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d;will-change:transform}
+.sbook .sleaf>.page{position:absolute;inset:0;transform:none!important;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 20px 40px -20px rgba(0,0,0,.6)}
+.sleaf__back{position:absolute;inset:0;transform:rotateY(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;
+  background:radial-gradient(rgba(120,80,40,.06) 1px,transparent 1.2px) 0 0/6px 6px,linear-gradient(90deg,#F6EAD0,#FFF9EC 70%,#EFE0C2)}
+.sleaf__back .fb__shade{background:linear-gradient(-90deg,rgba(40,15,5,.5),rgba(40,15,5,.08) 45%,rgba(255,240,210,.15) 75%,rgba(40,15,5,.25))}
+.sbook .sleaf .fb__shade{opacity:calc(var(--shade,0) * .7)}
