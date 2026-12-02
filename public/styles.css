@@ -499,3 +499,13 @@ body.no-scroll{overflow:hidden}
 .viewer__tilt.is-spread .fb{box-shadow:0 0 0 12px #4A0A15,0 0 0 13px rgba(240,203,114,.75),0 0 0 15px #4A0A15,0 0 0 16px rgba(240,203,114,.35),0 0 0 26px #3A0810,0 60px 90px -20px rgba(0,0,0,.75)}
 .viewer__tilt.is-spread::after{display:none}
 @media (max-width:719px){.viewer__tilt{overflow:hidden}}
+
+/* ================= v6: back to the page-curl engine, made solid ================= */
+.viewer__tilt{scale:1!important;translate:0 0!important;opacity:1!important;transition:none}
+.viewer__stage{opacity:0!important;transition:opacity .45s ease}
+.viewer.is-open .viewer__stage{opacity:1!important}
+.page{background-color:#FBF1DC}
+.page.page--cover{background-color:#5A0E1B}
+.viewer .book{position:relative;perspective:none}
+.viewer__tilt.is-spread .book{box-shadow:0 0 0 12px #4A0A15,0 0 0 13px rgba(240,203,114,.75),0 0 0 15px #4A0A15,0 0 0 16px rgba(240,203,114,.35),0 0 0 26px #3A0810,0 60px 90px -20px rgba(0,0,0,.75)}
+.viewer .book{transition:transform .9s var(--ease)}
