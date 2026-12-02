@@ -509,3 +509,25 @@ body.no-scroll{overflow:hidden}
 .viewer .book{position:relative;perspective:none}
 .viewer__tilt.is-spread .book{box-shadow:0 0 0 12px #4A0A15,0 0 0 13px rgba(240,203,114,.75),0 0 0 15px #4A0A15,0 0 0 16px rgba(240,203,114,.35),0 0 0 26px #3A0810,0 60px 90px -20px rgba(0,0,0,.75)}
 .viewer .book{transition:transform .9s var(--ease)}
+
+/* ================= v7: teaser book polish + footer line ================= */
+.foot__band{border-bottom:0}
+.b3-name{font-size:clamp(22px,2.3vw,30px);letter-spacing:.02em;max-width:84%;line-height:1.05}
+.book3d__cover{padding:0 8%}
+/* proper solid thickness: cover at +18px, back board at -18px, spine and page edge joining them */
+.book3d__spine{top:0;bottom:0;left:0;width:36px;transform-origin:left center;transform:translateZ(18px) rotateY(90deg);border-radius:0;background:linear-gradient(90deg,#4a0b16,#6b1424 50%,#3a0810)}
+.book3d__pages{top:1.5%;bottom:1.5%;left:auto;right:0;width:32px;transform-origin:right center;transform:translateZ(16px) rotateY(90deg);
+  background:repeating-linear-gradient(90deg,#f6ead2 0 2px,#e2cfa8 2px 3px)}
+.book3d::after{inset:0;transform:translateZ(-18px);border-radius:3px 8px 8px 3px;background:#4a0b16;box-shadow:none}
+/* soft projected shadow on the cream floor, light from top-left */
+.teaser__shadow{bottom:calc(50% - min(150px,31vw) * 1.38 - 10px);left:50%;width:min(300px,62vw);height:min(150px,30vw);
+  transform:translateX(-22%) skewX(-38deg) scaleY(.32);transform-origin:bottom center;border-radius:8px;
+  background:radial-gradient(ellipse at 40% 60%,rgba(54,7,15,.42),rgba(54,7,15,.18) 55%,transparent 75%);filter:blur(14px);animation:floorShadow 7s ease-in-out infinite}
+@keyframes floorShadow{0%,100%{opacity:1;filter:blur(14px)}50%{opacity:.7;filter:blur(20px)}}
+/* prompt sits under the book, never on top of it */
+.teaser{height:auto;padding:30px 0 0;display:flex;flex-direction:column;align-items:center}
+.book3d{margin:10px 0 70px}
+.toast{position:relative;left:auto;bottom:auto;transform:translateY(16px);margin-top:4px}
+.toast.is-on{transform:none}
+.book3d{width:min(340px,66vw)}
+@media (max-width:560px){.toast{white-space:normal;text-align:center;max-width:88vw;line-height:1.4}}
