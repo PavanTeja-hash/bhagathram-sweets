@@ -537,3 +537,8 @@ body.no-scroll{overflow:hidden}
 .sbook>.page{position:absolute;inset:0;transform-origin:left center;backface-visibility:hidden;-webkit-backface-visibility:hidden;will-change:transform;box-shadow:0 20px 40px -20px rgba(0,0,0,.6)}
 .sbook>.page img{pointer-events:none;-webkit-user-drag:none}
 .sbook .fb__shade{position:absolute;inset:0;z-index:6;pointer-events:none;opacity:calc(var(--shade,0) * .8);background:linear-gradient(90deg,rgba(40,15,5,.5),rgba(40,15,5,.08) 45%,rgba(255,240,210,.15) 75%,rgba(40,15,5,.25))}
+@media (max-width:719px){
+  .viewer{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .viewer .abtn{bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:56px;z-index:10;touch-action:manipulation}
+  .viewer .album__ctrl{z-index:10}
+}
