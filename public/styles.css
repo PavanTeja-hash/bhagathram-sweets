@@ -551,3 +551,20 @@ body.no-scroll{overflow:hidden}
   background:radial-gradient(rgba(120,80,40,.06) 1px,transparent 1.2px) 0 0/6px 6px,linear-gradient(90deg,#F6EAD0,#FFF9EC 70%,#EFE0C2)}
 .sleaf__back .fb__shade{background:linear-gradient(-90deg,rgba(40,15,5,.5),rgba(40,15,5,.08) 45%,rgba(255,240,210,.15) 75%,rgba(40,15,5,.25))}
 .sbook .sleaf .fb__shade{opacity:calc(var(--shade,0) * .7)}
+
+/* ================= v10: solid 3D footer wordmark + real contact details ================= */
+.visit__note{margin:18px 0 0;max-width:42ch;font:500 italic 17px/1.45 var(--f-serif);color:rgba(251,244,230,.72)}
+.foot__band{display:flex;justify-content:center;align-items:center;overflow:visible;padding:56px 16px 28px;line-height:1}
+.foot__band span{position:relative;display:block;margin:0 auto;text-align:center;white-space:nowrap;
+  font:700 clamp(30px,10.6vw,180px)/1 var(--f-royal);letter-spacing:.02em;transform:none;
+  color:#B8862F;background:none;-webkit-background-clip:border-box;background-clip:border-box;-webkit-text-stroke:0;
+  text-shadow:0 .006em 0 #A67826,0 .012em 0 #94691F,0 .018em 0 #825B19,0 .024em 0 #704D14,0 .03em 0 #5F400F,0 .036em 0 #4E330B,
+    0 .05em .03em rgba(0,0,0,.55),0 .09em .1em rgba(0,0,0,.45),0 .16em .22em rgba(0,0,0,.35)}
+.foot__band span::after{content:attr(data-text);position:absolute;inset:0;text-shadow:none;
+  background:linear-gradient(105deg,transparent 42%,rgba(255,250,228,.9) 50%,transparent 58%) no-repeat,
+    linear-gradient(180deg,#FFF1C4 0%,#F4D27E 28%,#E0AE4C 55%,#C48D31 78%,#E9C26A 100%);
+  background-size:300% 100%,100% 100%;background-position:150% 0,0 0;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:wordShine 6.5s ease-in-out infinite}
+@keyframes wordShine{0%,30%{background-position:150% 0,0 0}80%,100%{background-position:-50% 0,0 0}}
+@media (prefers-reduced-motion:reduce){.foot__band span::after{animation:none}}
+@media (max-width:600px){.foot__band{padding:44px 10px 22px}.foot__band span{font-size:12.6vw}}
