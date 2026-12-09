@@ -568,3 +568,12 @@ body.no-scroll{overflow:hidden}
 @keyframes wordShine{0%,30%{background-position:150% 0,0 0}80%,100%{background-position:-50% 0,0 0}}
 @media (prefers-reduced-motion:reduce){.foot__band span::after{animation:none}}
 @media (max-width:600px){.foot__band{padding:44px 10px 22px}.foot__band span{font-size:12.6vw}}
+/* phone numbers never break across lines */
+a[href^="tel:"]{white-space:nowrap}
+.visit__dl dd a[href^="tel:"]{display:inline-block;margin-bottom:4px}
+@media (max-width:600px){
+  .hero__year{display:none}
+  .visit__dl{grid-template-columns:1fr;gap:18px}
+}
+.visit__dl dd{overflow-wrap:normal}
+@media (min-width:601px) and (max-width:1100px){.hero__year{font-size:14vw;bottom:-3vw}}
